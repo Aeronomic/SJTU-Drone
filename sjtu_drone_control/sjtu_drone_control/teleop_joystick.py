@@ -20,12 +20,15 @@ from sensor_msgs.msg import Joy
 from std_msgs.msg import Empty
 
 
+
 class TeleopNode(Node):
     def __init__(self) -> None:
         super().__init__('teleop_node')
 
         # Subscribers
         self.create_subscription(Joy, 'joy', self.joy_callback, 0)
+        self.speed_multiplier = 1
+        self.max_speed = 7
 
         # Publishers
         self.cmd_vel_publisher = self.create_publisher(Twist, 'cmd_vel', 10)
@@ -69,13 +72,22 @@ class TeleopNode(Node):
         4 	TRIGGERLEFT
         5 	TRIGGERRIGHT
         """
-        linear_vec = Vector3()
-        linear_vec.x = msg.axes[1]
-        linear_vec.y = msg.axes[0]
-        linear_vec.z = msg.axes[3]
+        
 
+        linear_vec = Vector3()
         angular_vec = Vector3()
-        angular_vec.z = msg.axes[2]
+
+        if (abs(msg.axes[4]) > 0.1 or abs(msg.axes[5]) > 0.1):  # Add a dead zone
+            linear_vec.x = 0.0
+
+        linear_vec.x = msg.axes[4] * self.speed_multiplier
+        linear_vec.y = msg.axes[3] * self.speed_multiplier
+        linear_vec.z = msg.axes[1] * self.speed_multiplier 
+
+        
+        angular_vec.z = msg.axes[0] * self.speed_multiplier
+
+        
 
         self.cmd_vel_publisher.publish(Twist(linear=linear_vec, angular=angular_vec))
 
@@ -87,6 +99,20 @@ class TeleopNode(Node):
             # Land
             self.cmd_vel_publisher.publish(Twist())
             self.land_publisher.publish(Empty())
+
+        #speed control
+
+        if msg.buttons[4] ==1:
+            if (self.speed_multiplier>1):
+                self.speed_multiplier-=1
+                self.get_logger().info("Speed decreased!")
+        
+        if msg.buttons[5] ==1:
+            if (self.speed_multiplier<self.max_speed):
+                self.speed_multiplier+=1
+                self.get_logger().info("Speed increased!")
+        
+
 
 
 def main(args=None):
